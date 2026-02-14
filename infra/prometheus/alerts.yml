@@ -1,0 +1,29 @@
+groups:
+  - name: nanoguard.rules
+    rules:
+      - alert: HighHttp5xxRate
+        expr: sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) > 0.2
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "5xx rate is elevated"
+          description: "HTTP 5xx responses are above threshold for 2 minutes."
+
+      - alert: HighP95Latency
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket[5m]))) > 1
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "P95 latency is high"
+          description: "95th percentile latency has exceeded 1s for 3 minutes."
+
+      - alert: HighJvmHeapUsage
+        expr: (jvm_memory_used_bytes{area="heap"} / jvm_memory_max_bytes{area="heap"}) > 0.85
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "JVM heap usage is high"
+          description: "Heap usage is above 85% for 3 minutes."
