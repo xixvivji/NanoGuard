@@ -1,11 +1,16 @@
 # NanoGuard
 
-512MB급 소형 서버 환경에서 장애를 탐지하고 자동 복구해 서비스 가용성을 유지하는 백엔드 운영 실험 프로젝트입니다.
+512MB급 소형 서버를 대상으로 Spring Boot 앱의 오류와 응답 지연을 관찰하고, 컨테이너 종료 후 재시작 동작을 실험하는 프로젝트입니다.
 
 ## 김지원의 기여
 
-- Spring Boot 앱과 MySQL, Nginx를 Docker Compose에 구성하고 Actuator가 노출하는 메트릭을 Prometheus가 수집하도록 연결했습니다. [메트릭 수집 설정](https://github.com/xixvivji/NanoGuard/blob/642ca87e96f53bf4aac4b3ebf07387b297cc3aca/infra/prometheus/prometheus.yml)
-- Prometheus에서 15초마다 메트릭을 수집하도록 설정했습니다. HTTP 5xx 오류와 P95 응답 지연이 일정 시간 지속되면 Alertmanager로 알림을 보내도록 규칙을 작성했습니다. [알림 조건](https://github.com/xixvivji/NanoGuard/blob/642ca87e96f53bf4aac4b3ebf07387b297cc3aca/infra/prometheus/alerts.yml)
+- Spring Boot와 MySQL 앞에 Nginx를 두고, Prometheus가 Actuator 메트릭을 15초마다 수집하도록 구성했습니다. [Compose 구성](docker-compose.yml) · [수집 설정](infra/prometheus/prometheus.yml)
+- 간헐적인 오류와 지속적인 지연을 구분하기 위해 알림마다 기준과 지속 시간을 지정했습니다. Prometheus는 15초마다 아래 규칙을 평가해 Alertmanager로 전달합니다. [알림 규칙](infra/prometheus/alerts.yml)
+
+| 알림 | 판단 기준 | 지속 시간 |
+| --- | --- | --- |
+| HTTP 5xx 증가 | 최근 5분간 애플리케이션에서 발생한 초당 5xx 응답 수가 0.2건 초과 | 2분 |
+| P95 응답 지연 | 최근 5분간 HTTP 요청의 95번째 백분위 응답 시간이 1초 초과 | 3분 |
 
 ![메인 대시보드 UI 시안 · AI로 생성한 예시 데이터와 화면 구성](<docs/images/ui-concept.webp>)
 
@@ -14,7 +19,7 @@
 ## 1. 프로젝트 목표
 
 - 저사양 서버(0.5GB RAM + swap)에서 안정적인 서비스 운영
-- 장애 탐지 -> 알림 -> 자동 복구 흐름 검증
+- 장애 탐지와 알림 흐름, 프로세스 종료 후 재시작 동작 검증
 - 운영 지표 기반으로 문제 원인 빠르게 파악
 
 ## 2. 핵심 기능
@@ -22,13 +27,14 @@
 - Spring Boot API + Health Check (`/actuator/health`)
 - Prometheus 메트릭 수집 (`/actuator/prometheus`)
 - Grafana 대시보드 시각화
-- Alertmanager 알림(Slack/Discord)
+- Alertmanager 웹훅 알림 ([수신 설정](infra/alertmanager/alertmanager.yml))
 - 장애 주입(지연/에러/메모리/DB 지연) 테스트 엔드포인트
-- 헬스체크 실패 시 자동 재시작(Docker restart policy)
+- 상태 확인: Docker가 앱의 `/actuator/health`와 MySQL의 응답을 검사합니다. 연속 실패는 `docker compose ps`에서 `unhealthy`로 표시됩니다.
+- 재시작: 컨테이너의 주 프로세스가 예기치 않게 종료되면 Docker의 `restart: unless-stopped` 정책이 컨테이너를 다시 시작합니다. [Compose 설정](docker-compose.yml)
 
 ## 3. 장애 시나리오
 
-1. 5xx 급증 (Nginx 502 포함)
+1. 앱의 HTTP 5xx 발생률 상승
 2. DB 응답 지연으로 인한 타임아웃 증가
 3. 메모리 부족 상황에서 스왑 + 재시작 정책 검증
 
@@ -37,7 +43,6 @@
 - Backend: Java 17, Spring Boot
 - Infra: Docker Compose, Nginx, MySQL
 - Observability: Prometheus, Grafana, Alertmanager
-- CI/CD: GitHub Actions
 
 ## 5. 아키텍처
 
@@ -78,7 +83,7 @@ curl -X POST "http://localhost/api/chaos/reset"
 
 ## 8. 운영 지표
 
-- HTTP 5xx 비율
+- 초당 HTTP 5xx 응답 수
 - 응답 시간 p95
 - JVM Heap 사용률
 - 컨테이너 재시작 횟수
