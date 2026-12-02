@@ -2,6 +2,15 @@
 
 512MB급 소형 서버 환경에서 장애를 탐지하고 자동 복구해 서비스 가용성을 유지하는 백엔드 운영 실험 프로젝트입니다.
 
+## 김지원의 기여
+
+- Spring Boot 앱과 MySQL, Nginx를 Docker Compose에 구성하고 Actuator가 노출하는 메트릭을 Prometheus가 수집하도록 연결했습니다. [메트릭 수집 설정](https://github.com/xixvivji/NanoGuard/blob/642ca87e96f53bf4aac4b3ebf07387b297cc3aca/infra/prometheus/prometheus.yml)
+- Prometheus에서 15초마다 메트릭을 수집하도록 설정했습니다. HTTP 5xx 오류와 P95 응답 지연이 일정 시간 지속되면 Alertmanager로 알림을 보내도록 규칙을 작성했습니다. [알림 조건](https://github.com/xixvivji/NanoGuard/blob/642ca87e96f53bf4aac4b3ebf07387b297cc3aca/infra/prometheus/alerts.yml)
+
+![메인 대시보드 UI 시안 · AI로 생성한 예시 데이터와 화면 구성](<docs/images/ui-concept.webp>)
+
+*메인 대시보드 UI 시안 · AI로 생성한 예시 데이터와 화면 구성*
+
 ## 1. 프로젝트 목표
 
 - 저사양 서버(0.5GB RAM + swap)에서 안정적인 서비스 운영
